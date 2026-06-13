@@ -29,6 +29,7 @@ enum Space {
     Empty,
 }
 
+#[derive(Clone)]
 struct World {
     spaces: Vec<Space>,
     width: i32,
@@ -146,17 +147,17 @@ fn update_liquid(world: &mut World, space: &Space, x: i32, y: i32, width: i32, h
         world.set_space(x, y, &Space::Empty);
         world.set_space(x - 1, y, &space);
     } else {
-            if let Space::Elem { density: bottom_density, .. } = *world.get_space(x, y + 1) {
-                if let Space::Elem { density: top_density, .. } = *world.get_space(x, y) {
-                    if top_density > bottom_density {
-                        let top = world.get_space(x, y).clone();
-                        let bottom = world.get_space(x, y + 1).clone();
-                        world.set_space(x, y, &bottom);
-                        world.set_space(x, y + 1, &top);
-                    }
+        if let Space::Elem { density: bottom_density, .. } = *world.get_space(x, y + 1) {
+            if let Space::Elem { density: top_density, .. } = *world.get_space(x, y) {
+                if top_density > bottom_density {
+                    let top = world.get_space(x, y).clone();
+                    let bottom = world.get_space(x, y + 1).clone();
+                    world.set_space(x, y, &bottom);
+                    world.set_space(x, y + 1, &top);
                 }
             }
         }
+    }
 }
 
 fn main() {
@@ -204,18 +205,20 @@ fn main() {
             world.set_space(rl.get_mouse_x() / scale, rl.get_mouse_y() / scale, &water);
         }
 
+        let mut next = world.clone();
         for y in (0..height).rev() {
             for x in 0..width {
                 let space = world.get_space(x, y).clone();
                 if let Space::Elem { state, .. } = &space {
                     if *state == State::Solid {
-                        update_solid(&mut world, &space, x, y, width, height);
+                        update_solid(&mut next, &space, x, y, width, height);
                     } else if *state == State::Liquid {
-                        update_liquid(&mut world, &space, x, y, width, height);
+                        update_liquid(&mut next, &space, x, y, width, height);
                     }
                 }
             }
         }
+        world = next;
 
         let mut d = rl.begin_drawing(&thread);
 
