@@ -11,28 +11,85 @@ impl GenImageColor for Image {
     }
 }
 
-fn set_pixel(data: &mut Vec<u8>, width: i32, x: i32, y: i32, color: Color) {
-    let index = ((x + y * width) * 4) as usize;
-    if index + 3 >= data.len() {
-        return;
-    }
-    data[index] = color.r;
-    data[index + 1] = color.g;
-    data[index + 2] = color.b;
-    data[index + 3] = color.a;
+#[derive(Eq, PartialEq, Clone)]
+enum State {
+    Solid,
+    Liquid,
 }
 
-fn get_pixel(data: &Vec<u8>, width: i32, x: i32, y: i32) -> Color {
-    let index = (((x + y * width) * 4) as usize);
-    if index + 3 >= data.len() {
-        return Color::BLACK;
+#[derive(Eq, PartialEq, Clone)]
+enum Space {
+    Elem {
+        name: String,
+        color: Color,
+        state: State,
+    },
+    Empty,
+}
+
+struct World {
+    spaces: Vec<Space>,
+    width: i32,
+    height: i32,
+}
+
+impl World {
+    fn from_vec_space(spaces: Vec<Space>, width: i32, height: i32) -> Self {
+        Self {
+            spaces,
+            width,
+            height,
+        }
     }
-    Color::new(
-        data[index],
-        data[index + 1],
-        data[index + 2],
-        data[index + 3],
-    )
+    fn from_vec_u8(data: Vec<u8>, width: i32, height: i32) -> Self {
+        let mut spaces: Vec<Space> = Vec::new();
+        for pixel in data.chunks(4) {
+            spaces.push(Space::Elem {
+                name: String::from(""),
+                color: Color::new(pixel[0], pixel[1], pixel[2], pixel[3]),
+                state: State::Solid,
+            });
+        }
+        Self {
+            spaces,
+            width,
+            height,
+        }
+    }
+    fn to_vec_u8(&self) -> Vec<u8> {
+        let mut image_data: Vec<u8> = Vec::new();
+        for space in &self.spaces {
+            match space {
+                Space::Empty => {
+                    image_data.push(245);
+                    image_data.push(245);
+                    image_data.push(245);
+                    image_data.push(255);
+                }
+                Space::Elem { color, .. } => {
+                    image_data.push(color.r);
+                    image_data.push(color.g);
+                    image_data.push(color.b);
+                    image_data.push(color.a);
+                }
+            }
+        }
+        image_data
+    }
+    fn set_space(&mut self, x: i32, y: i32, space: &Space) {
+        let index = (x + y * &self.width) as usize;
+        if index >= self.spaces.len() {
+            return;
+        }
+        self.spaces[index] = space.clone();
+    }
+    fn get_space(&self, x: i32, y: i32) -> &Space {
+        let index = (x + y * &self.width) as usize;
+        if index >= self.spaces.len() {
+            return &Space::Empty;
+        }
+        &self.spaces[index]
+    }
 }
 
 fn main() {
@@ -47,7 +104,14 @@ fn main() {
     let mut img = Image::gen_image_color(width, height, Color::RAYWHITE);
     let mut tex = rl.load_texture_from_image(&thread, &img).unwrap();
     println!("{:?}", img.get_image_data_u8(false).len());
-    let mut img_data: Vec<u8> = img.get_image_data_u8(false);
+    let mut world: World =
+        World::from_vec_space(vec![Space::Empty; (width * height) as usize], width, height);
+
+    let sand: Space = Space::Elem {
+        name: String::from("Sand"),
+        color: Color::BLACK,
+        state: State::Solid,
+    };
 
     while !rl.window_should_close() {
         if rl.is_window_resized() {
@@ -55,36 +119,32 @@ fn main() {
             height = rl.get_screen_height() / scale;
             img = Image::gen_image_color(width, height, Color::RAYWHITE);
             tex = rl.load_texture_from_image(&thread, &img).unwrap();
-            img_data = img.get_image_data_u8(false);
+            world =
+                World::from_vec_space(vec![Space::Empty; (width * height) as usize], width, height);
         }
 
         if rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT) {
-            set_pixel(
-                &mut img_data,
-                width,
-                rl.get_mouse_x() / scale,
-                rl.get_mouse_y() / scale,
-                Color::BLACK,
-            );
+            world.set_space(rl.get_mouse_x() / scale, rl.get_mouse_y() / scale, &sand);
         }
 
         for y in (0..height).rev() {
             for x in 0..width {
-                if get_pixel(&img_data, width, x, y) == Color::BLACK {
-                    if y + 1 < height {
-                        if get_pixel(&img_data, width, x, y + 1) != Color::BLACK {
-                            set_pixel(&mut img_data, width, x, y, Color::RAYWHITE);
-                            set_pixel(&mut img_data, width, x, y + 1, Color::BLACK);
-                        } else if get_pixel(&img_data, width, x + 1, y + 1) != Color::BLACK
-                            && x + 1 < width
-                        {
-                            set_pixel(&mut img_data, width, x, y, Color::RAYWHITE);
-                            set_pixel(&mut img_data, width, x + 1, y, Color::BLACK);
-                        } else if get_pixel(&img_data, width, x - 1, y + 1) != Color::BLACK
-                            && x - 1 > 0
-                        {
-                            set_pixel(&mut img_data, width, x, y, Color::RAYWHITE);
-                            set_pixel(&mut img_data, width, x - 1, y + 1, Color::BLACK);
+                let space = world.get_space(x, y).clone();
+                if let Space::Elem { state, .. } = &space {
+                    if *state == State::Solid {
+                        if y + 1 < height {
+                            if *world.get_space(x, y + 1) == Space::Empty {
+                                world.set_space(x, y, &Space::Empty);
+                                world.set_space(x, y + 1, &space);
+                            } else if *world.get_space(x + 1, y + 1) == Space::Empty
+                                && x + 1 < width
+                            {
+                                world.set_space(x, y, &Space::Empty);
+                                world.set_space(x + 1, y, &space);
+                            } else if *world.get_space(x - 1, y + 1) == Space::Empty && x - 1 > 0 {
+                                world.set_space(x, y, &Space::Empty);
+                                world.set_space(x - 1, y + 1, &space);
+                            }
                         }
                     }
                 }
@@ -93,7 +153,7 @@ fn main() {
 
         let mut d = rl.begin_drawing(&thread);
 
-        tex.update_texture(&img_data);
+        tex.update_texture(&world.to_vec_u8());
 
         d.draw_texture_ex(
             &tex,
