@@ -96,7 +96,19 @@ impl World {
     }
 }
 
+fn is_displaceable(space_1: &Space, space_2: &Space) -> bool {
+    match space_2 {
+        Space::Elem { density: space_2_density, .. } => {
+            if let Space::Elem { density: space_1_density, .. } = space_1 {
+                space_1_density > space_2_density
+            } else { false }
+        }
+        Space::Empty => true
+    }
+}
+
 fn update_solid(world: &mut World, space: &Space, x: i32, y: i32, width: i32, height: i32) {
+    let current_space = world.get_space(x, y);
     if y + 1 < height {
         if *world.get_space(x, y + 1) == Space::Empty {
             world.set_space(x, y, &Space::Empty);
@@ -125,26 +137,28 @@ fn update_solid(world: &mut World, space: &Space, x: i32, y: i32, width: i32, he
 }
 
 fn update_liquid(world: &mut World, space: &Space, x: i32, y: i32, width: i32, height: i32) {
+    let right = world.get_space(x + 1, y).clone();
+    let left = world.get_space(x - 1, y).clone();
     if *world.get_space(x, y + 1) == Space::Empty && y + 1 < height {
         world.set_space(x, y, &Space::Empty);
         world.set_space(x, y + 1, &space);
-    } else if *world.get_space(x + 1, y) == Space::Empty
+    } else if is_displaceable(space, &right)
         && x + 1 < width
-        && *world.get_space(x - 1, y) == Space::Empty
+        && is_displaceable(space, &left)
         && x > 0
     {
         if random_bool(0.5) {
-            world.set_space(x, y, &Space::Empty);
+            world.set_space(x, y, &right);
             world.set_space(x + 1, y, &space);
         } else {
-            world.set_space(x, y, &Space::Empty);
+            world.set_space(x, y, &left);
             world.set_space(x - 1, y, &space);
         }
-    } else if *world.get_space(x + 1, y) == Space::Empty && x + 1 < width {
-        world.set_space(x, y, &Space::Empty);
+    } else if is_displaceable(space, &right) && x + 1 < width {
+        world.set_space(x, y, &right);
         world.set_space(x + 1, y, &space);
-    } else if *world.get_space(x - 1, y) == Space::Empty && x > 0 {
-        world.set_space(x, y, &Space::Empty);
+    } else if is_displaceable(space, &left) && x > 0 {
+        world.set_space(x, y, &left);
         world.set_space(x - 1, y, &space);
     } else {
         if let Space::Elem { density: bottom_density, .. } = *world.get_space(x, y + 1) {
