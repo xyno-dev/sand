@@ -122,9 +122,9 @@ fn update_solid(world: &mut World, space: &Space, x: i32, y: i32, width: i32, he
             world.set_space(x, y, &Space::Empty);
             world.set_space(x - 1, y + 1, &space);
         } else {
-            if let Space::Elem { density: bottom_density, .. } = *world.get_space(x, y + 1) {
+            if let Space::Elem { state: bottom_state, density: bottom_density, .. } = world.get_space(x, y + 1).clone() {
                 if let Space::Elem { density: top_density, .. } = *world.get_space(x, y) {
-                    if top_density > bottom_density {
+                    if top_density > bottom_density && bottom_state != State::Solid {
                         let top = world.get_space(x, y).clone();
                         let bottom = world.get_space(x, y + 1).clone();
                         world.set_space(x, y, &bottom);
