@@ -168,6 +168,7 @@ fn main() {
     let scale = 10;
     let mut width = rl.get_screen_width() / scale;
     let mut height = rl.get_screen_height() / scale;
+    let text_size = 20;
 
     let mut img = Image::gen_image_color(width, height, Color::WHITE);
     let mut tex = rl.load_texture_from_image(&thread, &img).unwrap();
@@ -189,7 +190,20 @@ fn main() {
         density: 1000
     };
 
+    let oj: Space = Space::Elem {
+        name: String::from("Orange Juice"),
+        color: Color::new(255, 125, 20, 175),
+        state: State::Liquid,
+        density: 1050
+    };
+
+    let elements = vec![&sand, &water, &oj];
+    let mut selected_element = 0;
+
     while !rl.window_should_close() {
+        let mouse_x = rl.get_mouse_x() / scale;
+        let mouse_y = rl.get_mouse_y() / scale;
+
         if rl.is_window_resized() {
             width = rl.get_screen_width() / scale;
             height = rl.get_screen_height() / scale;
@@ -199,10 +213,24 @@ fn main() {
                 World::from_vec_space(vec![Space::Empty; (width * height) as usize], width, height);
         }
 
+        if rl.is_key_pressed(KeyboardKey::KEY_RIGHT) {
+            if selected_element == elements.len() - 1 {
+                selected_element = 0;
+            } else {
+                selected_element += 1;
+            }
+        } else if rl.is_key_pressed(KeyboardKey::KEY_LEFT) {
+            if selected_element == 0 {
+                selected_element = elements.len() - 1;
+            } else {
+                selected_element -= 1;
+            }
+        }
+
         if rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT) {
-            world.set_space(rl.get_mouse_x() / scale, rl.get_mouse_y() / scale, &sand);
+            world.set_space(mouse_x, mouse_y, elements[selected_element]);
         } else if rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_RIGHT) {
-            world.set_space(rl.get_mouse_x() / scale, rl.get_mouse_y() / scale, &water);
+            world.set_space(mouse_x, mouse_y, &Space::Empty);
         }
 
         let mut next = world.clone();
@@ -221,9 +249,7 @@ fn main() {
         world = next;
 
         let mut d = rl.begin_drawing(&thread);
-
         tex.update_texture(&world.to_vec_u8());
-
         d.draw_texture_ex(
             &tex,
             Vector2::new(0.0, 0.0),
@@ -231,5 +257,9 @@ fn main() {
             scale as f32,
             Color::WHITE,
         );
+
+        if let Space::Elem { name, .. } = world.get_space(mouse_x, mouse_y) {
+            d.draw_text(name, 5, height * scale - text_size, text_size, Color::BLACK);
+        }
     }
 }
