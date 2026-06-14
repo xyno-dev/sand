@@ -197,6 +197,13 @@ fn main() {
         density: 1600
     };
 
+    let chocolate: Space = Space::Elem {
+        name: String::from("Chocolate"),
+        color: Color::new(100, 50, 5, 255),
+        state: State::Solid,
+        density: 1250
+    };
+
     let water: Space = Space::Elem {
         name: String::from("Water"),
         color: Color::new(40, 40, 255, 175),
@@ -211,7 +218,7 @@ fn main() {
         density: 1050
     };
 
-    let elements = vec![&sand, &water, &oj];
+    let elements = vec![&sand, &chocolate, &water, &oj];
     let mut selected_element = 0;
 
     while !rl.window_should_close() {
