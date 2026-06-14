@@ -258,6 +258,10 @@ fn main() {
             Color::WHITE,
         );
 
+
+        if let Space::Elem { name, .. } = elements[selected_element] {
+            d.draw_text(&format!("< {name} >"), 5, 5, text_size, Color::BLACK);
+        }
         if let Space::Elem { name, .. } = world.get_space(mouse_x, mouse_y) {
             d.draw_text(name, 5, height * scale - text_size, text_size, Color::BLACK);
         }
